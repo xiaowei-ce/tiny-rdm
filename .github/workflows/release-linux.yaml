@@ -128,7 +128,6 @@ jobs:
       - name: Package up appimage file
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
-          LINUXDEPLOY_EXCLUDED_LIBRARIES: libwayland-client.so.0
         run: |
           curl https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20240109-1/linuxdeploy-${{ steps.normalise_platform_arch.outputs.arch }}.AppImage \
                 -o linuxdeploy \
@@ -157,6 +156,9 @@ jobs:
           curl -o linuxdeploy-plugin-gtk.sh "https://raw.githubusercontent.com/tauri-apps/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh"
 
           sed -i '/XDG_DATA_DIRS/a export WEBKIT_DISABLE_COMPOSITING_MODE=1' linuxdeploy-plugin-gtk.sh
+          # The gtk plugin calls linuxdeploy internally without our --exclude-library flag,
+          # so drop the bundled libwayland-client to let the host's version be used.
+          echo 'find "$APPDIR" -name "libwayland-client.so.0" -delete' >> linuxdeploy-plugin-gtk.sh
           chmod +x linuxdeploy-plugin-gtk.sh
 
           curl -o AppDir/AppRun https://github.com/AppImage/AppImageKit/releases/download/continuous/AppRun-${{ steps.normalise_platform_arch.outputs.arch }} -L

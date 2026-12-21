@@ -163,6 +163,7 @@ jobs:
           ./linuxdeploy --appdir AppDir \
              --output=appimage \
              --plugin=gtk \
+             --exclude-library=libwayland-client.so.0 \
              -e $build_dir/usr/local/bin/tiny-rdm \
              -d $build_dir/usr/share/applications/tiny-rdm.desktop
 

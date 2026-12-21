@@ -68,7 +68,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libfuse-dev libfuse2
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libfuse-dev libfuse2 rpm
 
       - name: Setup Node
         uses: actions/setup-node@v3
@@ -125,6 +125,44 @@ jobs:
           mv tiny-rdm_0.0.0_amd64 "tiny-rdm_${{ steps.normalise_version.outputs.version }}_amd64"
           sed -i 's/0.0.0/${{ steps.normalise_version.outputs.version }}/g' "tiny-rdm_${{ steps.normalise_version.outputs.version }}_amd64/DEBIAN/control"
           dpkg-deb --build -Zxz "tiny-rdm_${{ steps.normalise_version.outputs.version }}_amd64"
+
+      - name: Package up rpm file
+        shell: bash
+        run: |
+          build_dir="$PWD/build/linux/tiny-rdm_${{ steps.normalise_version.outputs.version }}_amd64"
+          rpm_topdir="$PWD/build/rpm"
+          mkdir -p "$rpm_topdir"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          cat > "$rpm_topdir/SPECS/tiny-rdm.spec" <<EOF
+          Name: tiny-rdm
+          Version: ${{ steps.normalise_version.outputs.version }}
+          Release: 1
+          Summary: Tiny Redis Desktop Manager
+          License: GPL-3.0-only
+          URL: https://tinyrdm.com/
+          BuildArch: x86_64
+          Requires: webkit2gtk4.1
+
+          %define debug_package %{nil}
+          %define _build_id_links none
+
+          %description
+          Tiny Redis Desktop Manager - a modern, lightweight Redis GUI client.
+
+          %install
+          mkdir -p %{buildroot}/usr/local/bin
+          install -m 0755 $build_dir/usr/local/bin/tiny-rdm %{buildroot}/usr/local/bin/tiny-rdm
+          mkdir -p %{buildroot}/usr/share/applications
+          install -m 0644 $build_dir/usr/share/applications/tiny-rdm.desktop %{buildroot}/usr/share/applications/tiny-rdm.desktop
+          mkdir -p %{buildroot}/usr/share/icons/hicolor/512x512/apps
+          install -m 0644 $build_dir/usr/share/icons/hicolor/512x512/apps/tiny-rdm.png %{buildroot}/usr/share/icons/hicolor/512x512/apps/tiny-rdm.png
+
+          %files
+          /usr/local/bin/tiny-rdm
+          /usr/share/applications/tiny-rdm.desktop
+          /usr/share/icons/hicolor/512x512/apps/tiny-rdm.png
+          EOF
+          rpmbuild --define "_topdir $rpm_topdir" -bb "$rpm_topdir/SPECS/tiny-rdm.spec"
+          mv "$rpm_topdir"/RPMS/x86_64/tiny-rdm-*.rpm "build/linux/tiny-rdm_${{ steps.normalise_version.outputs.version }}_${{ steps.normalise_platform.outputs.tag }}_webkit2_41.rpm"
 
       - name: Package up appimage file
         shell: bash
@@ -183,5 +221,6 @@ jobs:
           tag_name: v${{ steps.normalise_version.outputs.version }}
           files: |
             ./build/linux/tiny-rdm_${{ steps.normalise_version.outputs.version }}_${{ steps.normalise_platform.outputs.tag }}_webkit2_41.deb
+            ./build/linux/tiny-rdm_${{ steps.normalise_version.outputs.version }}_${{ steps.normalise_platform.outputs.tag }}_webkit2_41.rpm
             tiny-rdm_${{ steps.normalise_version.outputs.version }}_${{ steps.normalise_platform.outputs.tag }}_webkit2_41.AppImage
           token: ${{ secrets.GITHUB_TOKEN }}
